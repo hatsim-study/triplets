@@ -20,7 +20,7 @@ We deliberately do not state here which specific computational measures are comp
 
 Your responses are stored under a random pseudonymous identifier, without name, e-mail or IP address. After data collection ends they will be pooled with those of other participants, and an anonymous dataset (choices per triplet, response times, age band, vision correction, language) will be published as part of the publication. You cannot be identified from this dataset.
 
-**Withdrawing your data:** You may have your responses deleted **until 9 November 2026**. Write to richtrad@fit.cvut.cz and quote your completion code; there is no other way to locate your data. After this date the data will be anonymised and merged, and deletion will no longer be technically possible.
+**Withdrawing your data:** You may have your responses deleted **until 31 December 2026**. Write to richtrad@fit.cvut.cz and quote your completion code; there is no other way to locate your data. After this date the data will be anonymised and merged, and deletion will no longer be technically possible.
 
 ## Second session
 

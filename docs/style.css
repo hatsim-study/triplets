@@ -88,3 +88,7 @@ button.resp small { color: var(--muted); font-size: 11px; }
 .study-opt .study-name { font-weight: 600; font-size: 17px; }
 .study-opt .study-desc { color: var(--muted); font-size: 14px; }
 .second-part { background: var(--box); border: 1px solid var(--accent); border-radius: 8px; padding: 12px 18px; margin: 12px 0; }
+.doc ul.check-list { list-style: none; padding-left: 0; }
+.doc ul.check-list li { margin: 8px 0; }
+.doc ul.check-list label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.doc ul.check-list input[type=checkbox] { width: 18px; height: 18px; margin-top: 2px; flex: none; }

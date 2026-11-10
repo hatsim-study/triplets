@@ -1,7 +1,7 @@
 # Informovaný souhlas s účastí v online studii
 
 **Název studie:** Vnímání podobnosti dynamických vizuálních materiálů (trojicová úloha)
-**Verze dokumentu:** consent_cs v1.1, 14. 10. 2026 (hodnota pole `consent_version` v záznamu sezení)
+**Verze dokumentu:** consent_cs v1.2, 10. 11. 2026 (hodnota pole `consent_version` v záznamu sezení)
 **Správce osobních údajů:** České vysoké učení technické v Praze (ČVUT), Jugoslávských partyzánů 1580/3, 160 00 Praha 6
 **Řešitel / kontaktní osoba:** Radek Richtr, Fakulta informačních technologií ČVUT v Praze, richtrad@fit.cvut.cz
 
@@ -23,7 +23,7 @@ Studie zkoumá, jak lidé vnímají podobnost krátkých videí přírodních sc
 
 Účast je zcela dobrovolná. Můžete ji kdykoli ukončit zavřením okna prohlížeče, bez udání důvodu a bez jakýchkoli důsledků. Neúplná sezení se do hlavní analýzy nezahrnují.
 
-Po dokončení sezení obdržíte **kód dokončení**. Pomocí tohoto kódu můžete do 9. 11. 2026 požádat o smazání svých odpovědí (viz bod 6). Bez tohoto kódu nelze Vaše odpovědi zpětně dohledat, protože data jsou pseudonymní.
+Po dokončení sezení obdržíte **kód dokončení**. Pomocí tohoto kódu můžete do 31. 12. 2026 požádat o smazání svých odpovědí (viz bod 6). Bez tohoto kódu nelze Vaše odpovědi zpětně dohledat, protože data jsou pseudonymní.
 
 ## 4. Rizika a nepohodlí
 
@@ -43,7 +43,7 @@ Za účast není poskytována odměna.
 - Právním základem zpracování je souhlas subjektu údajů podle čl. 6 odst. 1 písm. a) GDPR. Stránka studie běží na GitHub Pages (GitHub, Inc.); odpovědi se ukládají do soukromé Google tabulky v účtu řešitele. Provoz těchto služeb zahrnuje zpracování údajů jejich poskytovateli. Umístění zpracování výhradně v EU není pro toto nasazení zaručeno.
 - Pseudonymní surová data budou uchována po dobu 10 let na zabezpečeném úložišti správce.
 - **Anonymní data** (volby na úrovni trojic a sezení, bez jakéhokoli identifikátoru umožňujícího zpětnou identifikaci) budou zveřejněna jako součást vědecké publikace, aby výsledky mohly být nezávisle ověřeny. Zveřejněná data nelze s Vaší osobou spojit.
-- Máte právo na přístup k údajům, jejich opravu, výmaz a omezení zpracování; protože data jsou pseudonymní, lze tato práva uplatnit jen do 9. 11. 2026 a jen s kódem dokončení. Máte právo podat stížnost u Úřadu pro ochranu osobních údajů. Pověřenec pro ochranu osobních údajů správce: dpo@cvut.cz (https://www.cvut.cz/ochrana-osobnich-udaju-gdpr).
+- Máte právo na přístup k údajům, jejich opravu, výmaz a omezení zpracování; protože data jsou pseudonymní, lze tato práva uplatnit jen do 31. 12. 2026 a jen s kódem dokončení. Máte právo podat stížnost u Úřadu pro ochranu osobních údajů. Pověřenec pro ochranu osobních údajů správce: dpo@cvut.cz (https://www.cvut.cz/ochrana-osobnich-udaju-gdpr).
 
 ## 7. Kontakt
 

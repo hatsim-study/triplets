@@ -1,7 +1,7 @@
 # Informed Consent for Participation in an Online Study
 
 **Study title:** Perceived similarity of dynamic visual materials (triplet task)
-**Document version:** consent_en v1.1, 14 Oct 2026 (value of the `consent_version` field in the session record)
+**Document version:** consent_en v1.2, 10 Nov 2026 (value of the `consent_version` field in the session record)
 **Data controller:** Czech Technical University in Prague (CTU), Jugoslávských partyzánů 1580/3, 160 00 Prague 6, Czech Republic
 **Principal investigator / contact:** Radek Richtr, Faculty of Information Technology, CTU in Prague, richtrad@fit.cvut.cz
 
@@ -23,7 +23,7 @@ The study investigates how people perceive the similarity of short videos of nat
 
 Participation is entirely voluntary. You may stop at any time by closing the browser window, without giving a reason and without any consequences. Incomplete sessions are not included in the main analysis.
 
-After completing a session you will receive a **completion code**. Using this code you may request deletion of your responses until 9 November 2026 (see Section 6). Without the code your responses cannot be traced, because the data are pseudonymous.
+After completing a session you will receive a **completion code**. Using this code you may request deletion of your responses until 31 December 2026 (see Section 6). Without the code your responses cannot be traced, because the data are pseudonymous.
 
 ## 4. Risks and discomfort
 
@@ -43,7 +43,7 @@ No compensation is provided.
 - The legal basis for processing is consent of the data subject under Art. 6(1)(a) GDPR. The study page is served by GitHub Pages (GitHub, Inc.); responses are stored in a private Google Sheet in the investigator's account. Operating these services involves processing by their providers. Processing exclusively within the EU is not guaranteed for this deployment.
 - Pseudonymous raw data will be retained for 10 years on secure storage of the controller.
 - **Anonymous data** (triplet-level and session-level choices without any identifier that would allow re-identification) will be published as part of the scientific publication so that the results can be independently verified. The published data cannot be linked to you.
-- You have the right of access, rectification, erasure and restriction of processing; because the data are pseudonymous, these rights can be exercised only until 9 November 2026 and only with the completion code. You have the right to lodge a complaint with the Czech Office for Personal Data Protection (ÚOOÚ). Data protection officer of the controller: dpo@cvut.cz (https://www.cvut.cz/en/data-processing-and-protection-gdpr).
+- You have the right of access, rectification, erasure and restriction of processing; because the data are pseudonymous, these rights can be exercised only until 31 December 2026 and only with the completion code. You have the right to lodge a complaint with the Czech Office for Personal Data Protection (ÚOOÚ). Data protection officer of the controller: dpo@cvut.cz (https://www.cvut.cz/en/data-processing-and-protection-gdpr).
 
 ## 7. Contact
 

@@ -44,7 +44,7 @@ Limit je veden pro každou studii zvlášť: nejvýše **dvě sezení na studii*
 Věková kategorie a korekce zraku slouží jen k popisu souboru účastníků v publikaci (např. „účastníci ve věku 18–65 let, 40 % s korekcí zraku“). Jazyk určuje jazyk rozhraní a zaznamenává se, aby bylo možné ověřit, že obě jazykové verze instrukce vedou ke stejným výsledkům.
 
 **Mohu ze studie odejít?**
-Kdykoli, zavřením okna. Nedokončené sezení se do hlavní analýzy nezahrne. Dokončené sezení lze nechat smazat na základě kódu dokončení do 9. 11. 2026; napište na richtrad@fit.cvut.cz.
+Kdykoli, zavřením okna. Nedokončené sezení se do hlavní analýzy nezahrne. Dokončené sezení lze nechat smazat na základě kódu dokončení do 31. 12. 2026; napište na richtrad@fit.cvut.cz.
 
 **Co se stane s mými odpověďmi?**
 Budou spojeny s odpověďmi ostatních účastníků a porovnány s počítačovými mírami. Anonymní soubor dat (který klip byl zvolen v které trojici, reakční časy, věková kategorie, korekce zraku, jazyk — bez jakéhokoli identifikátoru osoby) bude zveřejněn spolu s publikací, aby mohli ostatní výzkumníci výsledky ověřit. Podrobnosti viz informovaný souhlas, bod 6.

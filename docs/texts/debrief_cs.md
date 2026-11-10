@@ -20,7 +20,7 @@ Které konkrétní počítačové míry porovnáváme a jaký výsledek očekáv
 
 Vaše odpovědi jsou uloženy pod náhodným pseudonymním identifikátorem, bez jména, e-mailu a IP adresy. Po skončení sběru budou spojeny s odpověďmi ostatních účastníků a anonymní datový soubor (volby po trojicích, reakční časy, věková kategorie, korekce zraku, jazyk) bude zveřejněn jako součást publikace. Z tohoto souboru Vás nelze identifikovat.
 
-**Odvolání dat:** Své odpovědi můžete nechat smazat **do 9. 11. 2026**. Napište na richtrad@fit.cvut.cz a uveďte kód dokončení; jiný způsob dohledání Vašich dat neexistuje. Po tomto datu budou data anonymizována a sloučena, a smazání již nebude technicky možné.
+**Odvolání dat:** Své odpovědi můžete nechat smazat **do 31. 12. 2026**. Napište na richtrad@fit.cvut.cz a uveďte kód dokončení; jiný způsob dohledání Vašich dat neexistuje. Po tomto datu budou data anonymizována a sloučena, a smazání již nebude technicky možné.
 
 ## Druhé sezení
 

@@ -87,6 +87,10 @@
     for (var i = 0; i < lines.length; i++) {
       var ln = lines[i], m;
       if ((m = ln.match(/^(#{1,4})\s+(.*)$/))) { flushPara(); closeList(); out.push("<h" + m[1].length + ">" + inline(m[2]) + "</h" + m[1].length + ">"); }
+      else if ((m = ln.match(/^\s*[-*]\s+\[ \]\s+(.*)$/))) {           // "- [ ] text" -> real checkbox (consent items)
+        flushPara(); if (inList !== "ul") { closeList(); out.push('<ul class="check-list">'); inList = "ul"; }
+        out.push('<li><label><input type="checkbox" class="consent-item"> ' + inline(m[1]) + "</label></li>");
+      }
       else if ((m = ln.match(/^\s*[-*]\s+(.*)$/))) { flushPara(); if (inList !== "ul") { closeList(); out.push("<ul>"); inList = "ul"; } out.push("<li>" + inline(m[1]) + "</li>"); }
       else if ((m = ln.match(/^\s*\d+[.)]\s+(.*)$/))) { flushPara(); if (inList !== "ol") { closeList(); out.push("<ol>"); inList = "ol"; } out.push("<li>" + inline(m[1]) + "</li>"); }
       else if (/^\s*$/.test(ln)) { flushPara(); closeList(); }
@@ -213,7 +217,15 @@
   function loadDoc(name, elId) {
     fetch("./texts/" + name + "_" + S.lang + ".md", { cache: "no-store" }).then(function (r) {
       return r.ok ? r.text() : fetch("./texts/" + name + "_cs.md").then(function (r2) { return r2.ok ? r2.text() : "(" + name + ")"; });
-    }).then(function (md) { $(elId).innerHTML = mdToHtml(fillSession(md)); }).catch(function () { $(elId).textContent = "(" + name + ")"; });
+    }).then(function (md) { $(elId).innerHTML = mdToHtml(fillSession(md)); if (elId === "consent-text") { updateConsentButton(); } })
+      .catch(function () { $(elId).textContent = "(" + name + ")"; });
+  }
+  // consent: when the text carries its own checklist, every item must be ticked; otherwise the single checkbox is used
+  function updateConsentButton() {
+    var items = $("consent-text").querySelectorAll(".consent-item");
+    $("consent-check-row").classList.toggle("hidden", items.length > 0);
+    var ok = items.length > 0 ? Array.prototype.every.call(items, function (c) { return c.checked; }) : $("consent-check").checked;
+    $("btn-consent").disabled = !ok;
   }
 
   // ----------------------------------------------------- screen checks
@@ -241,8 +253,27 @@
   }
 
   // ---------------------------------------------------- video handling
+  // Download the whole clip first (blob URL), so a triplet is shown only when all three clips are fully local and
+  // playback cannot stall; falls back to streaming the URL if the download fails. Resolves when the clip can play.
+  function loadClip(v, url) {
+    return fetch(url).then(function (r) { if (!r.ok) { throw new Error(url); } return r.blob(); })
+      .then(function (b) { v._blobUrl = URL.createObjectURL(b); return v._blobUrl; })
+      .catch(function () { return url; })
+      .then(function (src) {
+        return new Promise(function (res) {
+          var done = false;
+          function ok() { if (!done) { done = true; res(); } }
+          v.addEventListener("canplaythrough", ok, { once: true });
+          v.addEventListener("error", ok, { once: true });
+          setTimeout(ok, C.CLIP_READY_TIMEOUT_MS || 20000);
+          v.src = src;
+          try { v.load(); } catch (e) { /* ignore */ }
+        });
+      });
+  }
   function prepareTrial(trial) {
     var P = { trial: trial, vids: {}, phase: { anchor: 0, left: 0, right: 0 }, errors: 0, playing: {}, t0: null, enableTimer: null };
+    var loads = [];
     ROLES.forEach(function (role) {
       var v = document.createElement("video");
       v.loop = true; v.muted = true; v.defaultMuted = true; v.playsInline = true;
@@ -256,12 +287,11 @@
         P.phase[role] = Math.round(tt * 1000);
         try { v.currentTime = tt; } catch (e) { /* ignore */ }
       }, { once: true });
-      v.src = clipUrl(trial[role + "_clip"]);
       $("hidden-pool").appendChild(v);
-      try { v.load(); } catch (e) { /* ignore */ }
+      loads.push(loadClip(v, clipUrl(trial[role + "_clip"])));
       P.vids[role] = v;
     });
-    return P;
+    return Promise.all(loads).then(function () { return P; });   // resolves when all three clips are ready
   }
   function destroyTrial(P) {
     if (!P) { return; }
@@ -270,6 +300,7 @@
       var v = P.vids[role];
       if (!v) { return; }
       try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) { /* ignore */ }
+      if (v._blobUrl) { URL.revokeObjectURL(v._blobUrl); v._blobUrl = null; }
       if (v.parentNode) { v.parentNode.removeChild(v); }
     });
   }
@@ -360,6 +391,7 @@
   function nextPractice() {
     var old = S.cur;
     if (S.pIdx >= S.practice.length) { destroyTrial(old); S.cur = null; return practiceDone(); }
+    $("trial-status").textContent = t("status_loading");            // shown while the next triplet is still downloading
     S.nextPromise.then(function (P) {
       destroyTrial(old);
       setProgress(S.pIdx + 1, S.practice.length, true);
@@ -388,6 +420,7 @@
   }
   function showMainTrial() {
     var old = S.cur;
+    $("trial-status").textContent = t("status_loading");
     S.nextPromise.then(function (P) {
       destroyTrial(old); S.cur = null;
       if (P.done) { return finishSession(); }
@@ -524,7 +557,8 @@
   function bind() {
     var langBtns = document.querySelectorAll(".lang-btn");
     for (var i = 0; i < langBtns.length; i++) { langBtns[i].addEventListener("click", function (ev) { applyLang(ev.currentTarget.getAttribute("data-lang")); }); }
-    $("consent-check").addEventListener("change", function () { $("btn-consent").disabled = !$("consent-check").checked; });
+    $("consent-check").addEventListener("change", updateConsentButton);
+    $("consent-text").addEventListener("change", updateConsentButton);
     $("btn-consent").addEventListener("click", function () { show("screen-demo"); });
     $("btn-demo").addEventListener("click", function () {
       if (!$("demo-age").value || !$("demo-vision").value || !$("demo-lang").value) { alert(t("demo_missing")); return; }

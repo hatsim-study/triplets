@@ -44,7 +44,7 @@ The limit applies separately to each study: at most **two sessions per study**, 
 Age band and vision correction are used only to describe the participant sample in the publication (e.g. "participants aged 18–65, 40 % with vision correction"). Language sets the interface language and is recorded so that we can verify that both language versions of the instruction yield the same results.
 
 **Can I leave the study?**
-At any time, by closing the window. An unfinished session is not included in the main analysis. A completed session can be deleted on the basis of the completion code until 9 November 2026; write to richtrad@fit.cvut.cz.
+At any time, by closing the window. An unfinished session is not included in the main analysis. A completed session can be deleted on the basis of the completion code until 31 December 2026; write to richtrad@fit.cvut.cz.
 
 **What happens to my responses?**
 They are pooled with those of other participants and compared with computational measures. An anonymous dataset (which clip was chosen in which triplet, response times, age band, vision correction, language — without any personal identifier) will be published together with the publication so that other researchers can verify the results. See the informed consent form, Section 6, for details.
