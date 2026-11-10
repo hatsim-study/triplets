@@ -52,4 +52,4 @@ Odkaz: https://hatsim-study.github.io/triplets/ · Kontakt: richtrad@fit.cvut.cz
 
 **Předmět:** Připomínka: online studie vnímání podobnosti videí — ještě … sezení do konce sběru
 
-Pokud jste se zúčastnil(a), děkujeme — a připomínáme, že je možné absolvovat ještě jedno (druhé) sezení; pro ně použijte stejný prohlížeč nebo zadejte kód dokončení z prvního sezení. Pokud jste se dosud nezúčastnil(a), sběr dat probíhá do 9. 11. 2026. Odkaz: https://hatsim-study.github.io/triplets/.
+Pokud jste se zúčastnil(a), děkujeme — a připomínáme, že je možné absolvovat ještě jedno (druhé) sezení; pro ně použijte stejný prohlížeč nebo zadejte kód dokončení z prvního sezení. Pokud jste se dosud nezúčastnil(a), sběr dat probíhá do 15. 12. 2026. Odkaz: https://hatsim-study.github.io/triplets/.

@@ -72,6 +72,6 @@ Soubory v tomto commitu: docs/plans.json (v2, sha256 d566ffaf…), docs/clips_in
 
 ## 10. 11. 2026 — opravy po pilotu (Claude Code, podle připomínek pilotního pozorovatele)
 - Souhlas: položky „- [ ]“ v consent_*.md se nově vykreslují jako skutečná zaškrtávací pole; tlačítko „Souhlasím a pokračuji“ se odemkne až po zaškrtnutí všech šesti (dříve se zobrazovaly doslovné „[ ]“ a platilo jen jedno pole pod textem). Popisek tlačítka sjednocen s textem souhlasu.
-- Odvolání dat: lhůta posunuta z 9. 11. 2026 (uplynula) na 31. 12. 2026 v consent, info_sheet a debrief (CZ i EN); souhlas → verze v1.2 (CONSENT_VERSION "v1.2"). recruitment_* (datum konce sběru 9. 11.) zatím beze změny — nezobrazuje se na webu, čeká na rozhodnutí autora.
+- Odvolání dat: lhůta posunuta z 9. 11. 2026 (uplynula) na 31. 12. 2026 v consent, info_sheet a debrief (CZ i EN); souhlas → verze v1.2 (CONSENT_VERSION "v1.2"). recruitment_*: konec sběru posunut na 15. 12. 2026 (rozhodnutí autora).
 - Přehrávání: trojice se zobrazí až po úplném stažení všech tří klipů (fetch → blob URL, pak canplaythrough); další trojice se stahuje předem. Při selhání stažení se použije původní streamování. Měření RT a MIN_PLAY_MS beze změny (RT dál od chvíle, kdy hrají všechny tři klipy).
 - Cache-busting ?v=20261110-pilotfix.

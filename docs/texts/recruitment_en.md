@@ -52,4 +52,4 @@ Link: https://hatsim-study.github.io/triplets/ · Contact: richtrad@fit.cvut.cz 
 
 **Subject:** Reminder: online study on perceived video similarity — … sessions left before data collection closes
 
-If you have already taken part, thank you — and a reminder that you may complete one more (second) session; please use the same browser or enter the completion code from your first session. If you have not yet taken part, data collection runs until 9 November 2026. Link: https://hatsim-study.github.io/triplets/.
+If you have already taken part, thank you — and a reminder that you may complete one more (second) session; please use the same browser or enter the completion code from your first session. If you have not yet taken part, data collection runs until 15 December 2026. Link: https://hatsim-study.github.io/triplets/.
