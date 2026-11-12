@@ -75,3 +75,10 @@ Soubory v tomto commitu: docs/plans.json (v2, sha256 d566ffaf…), docs/clips_in
 - Odvolání dat: lhůta posunuta z 9. 11. 2026 (uplynula) na 31. 12. 2026 v consent, info_sheet a debrief (CZ i EN); souhlas → verze v1.2 (CONSENT_VERSION "v1.2"). recruitment_*: konec sběru posunut na 15. 12. 2026 (rozhodnutí autora).
 - Přehrávání: trojice se zobrazí až po úplném stažení všech tří klipů (fetch → blob URL, pak canplaythrough); další trojice se stahuje předem. Při selhání stažení se použije původní streamování. Měření RT a MIN_PLAY_MS beze změny (RT dál od chvíle, kdy hrají všechny tři klipy).
 - Cache-busting ?v=20261110-pilotfix.
+
+## 12. 11. 2026 — oprava načítání po pilotu ve třídě (Claude Code)
+Pilot 12. 11. (8 studentů současně): dokončila 2 sezení, 4 studenti nedostali ani první cvičnou trojici, 1 skončil po 2 cvičných, 1 po 1. trojici. Příčina: od 10. 11. se trojice zobrazovala až po úplném stažení všech tří klipů, ale obrazovka zůstala bez odezvy (instrukce / předchozí trojice) a stahování nemělo časový limit; při sdílené síti to vypadalo jako zamrznutí. Progress bar se navíc během cvičení záměrně nehýbal (0 %).
+- Obrazovka s trojicí se ukáže hned, se stavem „Načítání klipů… NN %“ (procento stažených bajtů aktuální trojice).
+- Stahování klipu, které 12 s nepostoupí, se přeruší a klip se přehraje streamováním z URL (dřívější chování).
+- Progress bar ukazuje postup i během cvičení; český popisek „Krok i / n“ místo „Trial“.
+- Měření RT a MIN_PLAY_MS beze změny. Cache-busting ?v=20261112-loadfix.

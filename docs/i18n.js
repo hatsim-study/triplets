@@ -50,7 +50,7 @@ window.I18N = {
     status_wait: "Sledujte klipy… odpověď bude možná za okamžik.",
     status_ready: "Odpovězte: ← levý, → pravý, mezerník = nelze rozhodnout.",
     status_practice: "Cvičný krok {i} / {n}",
-    progress: "Trial {i} / {n}",
+    progress: "Krok {i} / {n}",
     progress_practice: "Cvičení {i} / {n}",
     break_title: "Přestávka",
     break_text: "Je čas na krátkou přestávku. Dejte očím chvíli odpočinout; pokračujte, až budete připraveni.",

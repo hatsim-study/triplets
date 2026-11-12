@@ -254,11 +254,27 @@
 
   // ---------------------------------------------------- video handling
   // Download the whole clip first (blob URL), so a triplet is shown only when all three clips are fully local and
-  // playback cannot stall; falls back to streaming the URL if the download fails. Resolves when the clip can play.
-  function loadClip(v, url) {
-    return fetch(url).then(function (r) { if (!r.ok) { throw new Error(url); } return r.blob(); })
-      .then(function (b) { v._blobUrl = URL.createObjectURL(b); return v._blobUrl; })
-      .catch(function () { return url; })
+  // playback cannot stall. Bytes are counted into prog (loading percentage); if the download fails or makes no
+  // progress for CLIP_STALL_MS it is aborted and the clip is streamed from its URL instead. Resolves when it can play.
+  function loadClip(v, url, prog) {
+    var ctrl = window.AbortController ? new AbortController() : null, idle = null;
+    function arm() { clearTimeout(idle); idle = setTimeout(function () { if (ctrl) { ctrl.abort(); } }, C.CLIP_STALL_MS || 12000); }
+    arm();
+    return fetch(url, ctrl ? { signal: ctrl.signal } : {}).then(function (r) {
+      if (!r.ok) { throw new Error(url); }
+      prog.total += Number(r.headers.get("Content-Length")) || 0;
+      if (!r.body || !r.body.getReader) { return r.blob(); }
+      var reader = r.body.getReader(), chunks = [];
+      function pump() {
+        return reader.read().then(function (x) {
+          if (x.done) { return new Blob(chunks, { type: "video/mp4" }); }
+          chunks.push(x.value); prog.loaded += x.value.length; prog.update(); arm();
+          return pump();
+        });
+      }
+      return pump();
+    }).then(function (b) { clearTimeout(idle); v._blobUrl = URL.createObjectURL(b); return v._blobUrl; })
+      .catch(function () { clearTimeout(idle); return url; })
       .then(function (src) {
         return new Promise(function (res) {
           var done = false;
@@ -274,6 +290,7 @@
   function prepareTrial(trial) {
     var P = { trial: trial, vids: {}, phase: { anchor: 0, left: 0, right: 0 }, errors: 0, playing: {}, t0: null, enableTimer: null };
     var loads = [];
+    P.prog = { loaded: 0, total: 0, update: function () { if (S.awaiting === P) { showLoading(P); } } };
     ROLES.forEach(function (role) {
       var v = document.createElement("video");
       v.loop = true; v.muted = true; v.defaultMuted = true; v.playsInline = true;
@@ -288,10 +305,27 @@
         try { v.currentTime = tt; } catch (e) { /* ignore */ }
       }, { once: true });
       $("hidden-pool").appendChild(v);
-      loads.push(loadClip(v, clipUrl(trial[role + "_clip"])));
+      loads.push(loadClip(v, clipUrl(trial[role + "_clip"]), P.prog));
       P.vids[role] = v;
     });
-    return Promise.all(loads).then(function () { return P; });   // resolves when all three clips are ready
+    var ready = Promise.all(loads).then(function () { return P; });   // resolves when all three clips are ready
+    ready.P = P;                                                       // lets the waiting screen show this trial's progress
+    return ready;
+  }
+  // Waiting for a triplet that is still downloading: show the trial screen at once with a loading percentage,
+  // so the page never looks frozen (previously the screen stayed unchanged until all clips had arrived).
+  function awaitTrial(promise) {
+    S.awaiting = promise && promise.P ? promise.P : null;
+    setButtons(false);
+    if ($("screen-trial").classList.contains("hidden")) {
+      ["box-anchor", "box-left", "box-right"].forEach(function (id) { $(id).innerHTML = ""; $(id).classList.remove("chosen"); });
+      show("screen-trial");
+    }
+    showLoading(S.awaiting);
+  }
+  function showLoading(P) {
+    var pct = P && P.prog.total > 0 ? Math.min(99, Math.round(100 * P.prog.loaded / P.prog.total)) : null;
+    $("trial-status").textContent = t("status_loading") + (pct === null ? "" : " " + pct + " %");
   }
   function destroyTrial(P) {
     if (!P) { return; }
@@ -305,7 +339,7 @@
     });
   }
   function displayTrial(P) {
-    S.cur = P; S.ready = false;
+    S.cur = P; S.ready = false; S.awaiting = null;
     setButtons(false);
     $("trial-status").textContent = t("status_loading");
     ["box-anchor", "box-left", "box-right"].forEach(function (id) { $(id).innerHTML = ""; $(id).classList.remove("chosen"); });
@@ -333,7 +367,7 @@
   function setProgress(i, n, practice) {
     $("progress-wrap").classList.remove("hidden");
     $("progress-text").textContent = t(practice ? "progress_practice" : "progress", { i: i, n: n });
-    $("progress-fill").style.width = Math.round(100 * (practice ? 0 : (i - 1)) / n) + "%";
+    $("progress-fill").style.width = Math.round(100 * (i - 1) / n) + "%";
   }
 
   // --------------------------------------------------------- responses
@@ -391,7 +425,8 @@
   function nextPractice() {
     var old = S.cur;
     if (S.pIdx >= S.practice.length) { destroyTrial(old); S.cur = null; return practiceDone(); }
-    $("trial-status").textContent = t("status_loading");            // shown while the next triplet is still downloading
+    setProgress(S.pIdx + 1, S.practice.length, true);
+    awaitTrial(S.nextPromise);                                        // loading percentage while the triplet downloads
     S.nextPromise.then(function (P) {
       destroyTrial(old);
       setProgress(S.pIdx + 1, S.practice.length, true);
@@ -420,7 +455,7 @@
   }
   function showMainTrial() {
     var old = S.cur;
-    $("trial-status").textContent = t("status_loading");
+    if (S.next_index < S.nTarget) { setProgress(S.next_index + 1, S.nTarget, false); awaitTrial(S.nextPromise); }
     S.nextPromise.then(function (P) {
       destroyTrial(old); S.cur = null;
       if (P.done) { return finishSession(); }
