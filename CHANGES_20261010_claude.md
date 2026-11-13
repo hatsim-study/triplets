@@ -82,3 +82,10 @@ Pilot 12. 11. (8 studentů současně): dokončila 2 sezení, 4 studenti nedosta
 - Stahování klipu, které 12 s nepostoupí, se přeruší a klip se přehraje streamováním z URL (dřívější chování).
 - Progress bar ukazuje postup i během cvičení; český popisek „Krok i / n“ místo „Trial“.
 - Měření RT a MIN_PLAY_MS beze změny. Cache-busting ?v=20261112-loadfix.
+
+## 13. 11. 2026 — sdílené počítače v ggLabu (Claude Code)
+Limit sezení se nikdy nepočítal podle IP (Apps Script IP nevidí a souhlas slibuje, že se neukládá), ale podle kódu pozorovatele uloženého v prohlížeči. Na sdíleném PC proto další člověk dostal kód předchozího (odpovědi pod cizím kódem, příp. „limit sezení vyčerpán“) a navíc automaticky pokračoval v cizím rozpracovaném sezení.
+- Uložený kód se už nepoužije automaticky. Pokud na počítači někdo studii dělal, formulář se zeptá „nový účastník / stejný člověk jako minule“ (bez zobrazení cizího kódu); bez volby nelze pokračovat. Nový účastník = nový kód.
+- Rozpracované sezení se nenavazuje samo: dotaz „Pokračovat v rozpracovaném sezení / Jsem nový účastník“.
+- Na konci tlačítko „Předat počítač dalšímu účastníkovi“. „Absolvovat druhé sezení“ dál zachová stejný kód.
+- Limity na serveru (MAX_SESSIONS na kód a studii) beze změny. Cache-busting ?v=20261113-sharedpc.

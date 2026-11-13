@@ -6,6 +6,7 @@
   var C = window.HAT_CONFIG;
   var LS_OBS = "hat_observer_id", LS_SESSION = "hat_static_session_v1", LS_QUEUE = "hat_static_queue_v1", LS_LANG = "hat_lang";
   var LS_PARTS = "hat_parts_v1";            // progress of the "both studies" choice (per observer, this browser)
+  var LS_CONTINUE = "hat_continue_same";    // set by "second session" so the reload keeps the same observer code
   var STUDIES = ["mixed", "grass"];
   var ROLES = ["anchor", "left", "right"];
   var OBS_RE = /^obs_[A-Za-z0-9]{12}$/;
@@ -167,7 +168,12 @@
   }
   function loadLocal() {
     try {
-      S.observer_id = localStorage.getItem(LS_OBS) || null;
+      // shared computers: the stored code may belong to someone else, so it is only reused when the participant
+      // says so (prev-obs-box) or resumes an unfinished session
+      S.prevObserver = localStorage.getItem(LS_OBS) || null;
+      S.observer_id = null;
+      S.continueSame = localStorage.getItem(LS_CONTINUE) === "1";
+      localStorage.removeItem(LS_CONTINUE);
       S.lang = localStorage.getItem(LS_LANG) || null;
       S.queue = JSON.parse(localStorage.getItem(LS_QUEUE) || "[]");
       var sess = localStorage.getItem(LS_SESSION);
@@ -598,11 +604,12 @@
     $("btn-demo").addEventListener("click", function () {
       if (!$("demo-age").value || !$("demo-vision").value || !$("demo-lang").value) { alert(t("demo_missing")); return; }
       var code = ($("observer-code").value || "").trim();
-      if (code) {
-        if (!OBS_RE.test(code)) { alert(t("observer_code_bad")); return; }
-        S.observer_id = code;
-      }
-      if (!S.observer_id) { S.observer_id = randomId("obs_", 12); }
+      var who = document.querySelector('input[name="prev-obs"]:checked');
+      if (code && !OBS_RE.test(code)) { alert(t("observer_code_bad")); return; }
+      if (!code && !$("prev-obs-box").classList.contains("hidden") && !who) { alert(t("prev_obs_missing")); return; }
+      if (code) { S.observer_id = code; }
+      else if (who && who.value === "same" && S.prevObserver) { S.observer_id = S.prevObserver; }
+      else { S.observer_id = randomId("obs_", 12); }                 // new participant (default on shared computers)
       S.demographics = { age_band: $("demo-age").value, vision_corrected: $("demo-vision").value, lang: $("demo-lang").value };
       loadParts();
       saveLocal();
@@ -627,8 +634,23 @@
     $("btn-left").addEventListener("click", function () { answer("left"); });
     $("btn-right").addEventListener("click", function () { answer("right"); });
     $("btn-undecided").addEventListener("click", function () { answer("undecided"); });
-    $("btn-second").addEventListener("click", function () { try { localStorage.removeItem(LS_SESSION); } catch (e) {} window.location.reload(); });
-    $("btn-message-ok").addEventListener("click", function () { show("screen-consent"); });
+    $("btn-second").addEventListener("click", function () {
+      try { localStorage.removeItem(LS_SESSION); localStorage.setItem(LS_CONTINUE, "1"); } catch (e) {}
+      window.location.reload();
+    });
+    $("btn-next-person").addEventListener("click", function () { try { localStorage.removeItem(LS_SESSION); } catch (e) {} window.location.reload(); });
+    $("btn-message-alt").addEventListener("click", function () {       // unfinished session belongs to someone else
+      try { localStorage.removeItem(LS_SESSION); } catch (e) {}
+      window.location.reload();
+    });
+    $("btn-message-ok").addEventListener("click", function () {
+      if (S.resumePending) {                                         // "continue the unfinished session"
+        S.resumePending = false;
+        $("btn-message-ok").classList.add("hidden"); $("btn-message-alt").classList.add("hidden");
+        return startMain();
+      }
+      show("screen-consent");
+    });
     document.addEventListener("keydown", function (ev) {
       if ($("screen-trial").classList.contains("hidden")) { return; }
       if (ev.key === "ArrowLeft") { ev.preventDefault(); answer("left"); }
@@ -674,14 +696,22 @@
           document.body.className = "study-" + S.study;
           S.next_index = saved.next_index; S.session_number = saved.session_number || 1; S.start_ts = saved.start_ts;
           S.demographics = saved.demographics; S.nTarget = plan.trials.length; S.resumed = true;
+          S.observer_id = S.prevObserver;
+          // shared computers: ask instead of resuming automatically, the next person must not continue someone else's session
           show("screen-message");
           $("message-title").textContent = t("resumed_title");
           $("message-text").textContent = t("resumed_text");
-          setTimeout(startMain, 1500);
+          var ok = $("btn-message-ok");
+          ok.textContent = t("resume_continue"); ok.classList.remove("hidden");
+          S.resumePending = true;
+          $("btn-message-alt").classList.remove("hidden");
           return;
         }
       }
-      if (S.observer_id) { $("observer-code").value = S.observer_id; }
+      if (S.prevObserver) {
+        $("prev-obs-box").classList.remove("hidden");
+        if (S.continueSame) { document.querySelector('input[name="prev-obs"][value="same"]').checked = true; }
+      }
       show("screen-consent");
     }).catch(function () { fatal("error_title", "error_text"); });
   }
