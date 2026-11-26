@@ -91,6 +91,11 @@
     <h2 data-i18n="study_title">Výběr studie</h2>
     <p data-i18n="study_intro">Nabízíme dvě krátké studie se stejnou úlohou. Vyberte, čeho se chcete zúčastnit:</p>
     <p id="study-pending-note" class="note-strong"></p>
+    <div id="complete-row" class="complete-row hidden">
+      <label><input type="checkbox" id="complete-check"> <b data-i18n="complete_label">Kompletní test (dobrovolné): chci projít všechny trojice zvolené studie</b></label>
+      <p class="muted" data-i18n="complete_note"></p>
+      <p id="complete-pending-note" class="note-strong"></p>
+    </div>
     <div class="study-grid">
       <button type="button" class="study-opt" id="study-opt-grass" data-study="grass">
         <span class="study-name" data-i18n="study_grass_name">Studie tráva</span>
@@ -174,6 +179,14 @@
       <div class="btn-row">
         <button type="button" id="btn-second-part" class="primary" data-i18n="second_part_start">Pokračovat druhou částí</button>
         <button type="button" id="btn-finish-both" data-i18n="second_part_later">Skončit, druhou část dokončím jindy</button>
+      </div>
+    </div>
+    <div id="complete-box" class="hidden second-part">
+      <h3 data-i18n="complete_title">Kompletní test</h3>
+      <p id="complete-text"></p>
+      <div class="btn-row" id="complete-btns">
+        <button type="button" id="btn-complete-next" class="primary" data-i18n="complete_next">Pokračovat další částí</button>
+        <button type="button" id="btn-complete-later" data-i18n="complete_later">Skončit, pokračuji jindy</button>
       </div>
     </div>
     <p id="end-later-note" class="muted"></p>

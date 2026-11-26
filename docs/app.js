@@ -16,10 +16,13 @@
     next_index: 0, nTarget: 60, phase: "init", practice: [], pIdx: 0, cur: null, nextPromise: null,
     ready: false, smallScreen: false, smallAck: false, resumed: false, queue: [], sending: false, backoff: 2000,
     netTimer: null, breakShownFor: -1, completion_code: null, session_number: 1, start_ts: null, demographics: null,
-    plansAll: { mixed: null, grass: null },   // plans.json / plans_grass.json
+    plansAll: { mixed: null, grass: null, mixed_complete: null, grass_complete: null },   // plans*.json
     study: "mixed",                           // study of the current session: "mixed" (DynTex scenes) | "grass"
     choice: "mixed",                          // observer's choice on the study screen: mixed | grass | both
-    parts: { observer_id: null, pending: null, done: { mixed: 0, grass: 0 } }
+    parts: { observer_id: null, pending: null, done: { mixed: 0, grass: 0 }, complete: {} },
+    complete: false,                          // opt-in complete test: every triplet of the study, part after part
+    completeSupported: false,                 // backend announces the "complete" feature (health)
+    part: null, nParts: null                  // current part of the complete test
   };
   function breakAfter(study) {
     var b = C.BREAK_AFTER;
@@ -149,7 +152,7 @@
       if (S.session_id && S.phase !== "done") {
         localStorage.setItem(LS_SESSION, JSON.stringify({ session_id: S.session_id, plan_id: S.plan_id, round: S.round, next_index: S.next_index,
           phase: S.phase, session_number: S.session_number, start_ts: S.start_ts, demographics: S.demographics, mode: C.MODE,
-          study: S.study, choice: S.choice }));
+          study: S.study, choice: S.choice, complete: S.complete, part: S.part, nParts: S.nParts }));
       } else { localStorage.removeItem(LS_SESSION); }
       localStorage.setItem(LS_QUEUE, JSON.stringify(S.queue));
       localStorage.setItem(LS_LANG, S.lang);
@@ -162,8 +165,9 @@
       if (p && p.done) { S.parts = p; }
     } catch (e) { /* ignore */ }
     if (S.parts.observer_id && S.observer_id && S.parts.observer_id !== S.observer_id) {
-      S.parts = { observer_id: S.observer_id, pending: null, done: { mixed: 0, grass: 0 } };   // another observer code -> fresh progress
+      S.parts = { observer_id: S.observer_id, pending: null, done: { mixed: 0, grass: 0 }, complete: {} };   // another observer code -> fresh progress
     }
+    if (!S.parts.complete) { S.parts.complete = {}; }
     S.parts.observer_id = S.observer_id || S.parts.observer_id;
   }
   function loadLocal() {
@@ -372,7 +376,8 @@
   function setButtons(on) { ["btn-left", "btn-right", "btn-undecided"].forEach(function (id) { $(id).disabled = !on; }); }
   function setProgress(i, n, practice) {
     $("progress-wrap").classList.remove("hidden");
-    $("progress-text").textContent = t(practice ? "progress_practice" : "progress", { i: i, n: n });
+    $("progress-text").textContent = (S.complete && !practice && S.part) ? t("progress_complete", { p: S.part, np: S.nParts, i: i, n: n })
+                                                                         : t(practice ? "progress_practice" : "progress", { i: i, n: n });
     $("progress-fill").style.width = Math.round(100 * (i - 1) / n) + "%";
   }
 
@@ -502,6 +507,15 @@
       $("completion-code").textContent = S.completion_code;
       $("end-note").textContent = t("end_done");
       $("debrief-text").classList.remove("hidden");
+      if (S.complete) {                                          // complete test: next part now or another day
+        S.parts.complete[S.study] = { done: S.part, n: S.nParts };
+        var more = S.part && S.nParts && S.part < S.nParts;
+        $("complete-text").textContent = more ? t("complete_progress", { i: S.part, n: S.nParts }) : t("complete_all_done");
+        $("complete-btns").classList.toggle("hidden", !more);
+        $("complete-box").classList.remove("hidden");
+        saveLocal();
+        return;
+      }
       S.parts.done[S.study] = (S.parts.done[S.study] || 0) + 1;
       var other = otherStudy(S.study);
       if (S.choice === "both" && S.parts.pending === S.study) { S.parts.pending = null; }
@@ -526,6 +540,19 @@
       if (d) { $("btn-practice").disabled = false; show("screen-instr"); }
     });
   }
+  function startNextCompletePart() {
+    $("btn-complete-next").disabled = true;
+    S.plan = null; S.plan_id = null; S.round = null; S.session_id = null; S.next_index = 0; S.start_ts = null;
+    S.breakShownFor = -1; S.phase = "init"; S.completion_code = null;
+    requestPlan().then(function (d) {
+      $("btn-complete-next").disabled = false;
+      if (!d) { return; }
+      $("complete-box").classList.add("hidden");
+      // practice is not repeated: straight to the start of the next part
+      $("screen-practice-done").querySelector('[data-i18n="practice_done_text"]').textContent = t("complete_next_ready", { i: S.part, n: S.nParts });
+      show("screen-practice-done");
+    });
+  }
   function fatal(titleKey, textKey) {
     show("screen-message");
     $("message-title").textContent = t(titleKey);
@@ -533,8 +560,15 @@
   }
 
   // ----------------------------------------------------------- session
+  function loadCompletePlans(study) {
+    var key = study + "_complete";
+    if (S.plansAll[key]) { return Promise.resolve(S.plansAll[key]); }
+    var url = study === "grass" ? C.PLANS_GRASS_COMPLETE_URL : C.PLANS_COMPLETE_URL;
+    return fetch(url, { cache: "force-cache" }).then(function (r) { if (!r.ok) { throw new Error(url); } return r.json(); })
+      .then(function (d) { S.plansAll[key] = d; return d; });
+  }
   function planById(pid) {
-    var sets = [S.plansAll.mixed, S.plansAll.grass];
+    var sets = [S.plansAll.mixed, S.plansAll.grass, S.plansAll.mixed_complete, S.plansAll.grass_complete];
     for (var s = 0; s < sets.length; s++) {
       var list = (sets[s] && sets[s].plans) || [];
       for (var i = 0; i < list.length; i++) { if (list[i].plan_id === pid) { return list[i]; } }
@@ -542,7 +576,11 @@
     return null;
   }
   function requestPlan() {
-    return apiGetRetry({ action: "next_plan", observer_id: S.observer_id, mode: C.MODE, study: S.study, session_number: S.session_number }).then(function (d) {
+    var q = { action: "next_plan", observer_id: S.observer_id, mode: C.MODE, study: S.study, session_number: S.session_number };
+    if (S.complete) { q.complete = 1; }
+    return apiGetRetry(q).then(function (d) {
+      if (d.error === "complete_done") { fatal("complete_done_title", "complete_done_text"); return null; }
+      if (d.error === "no_plan_available" && S.complete) { fatal("complete_full_title", "complete_full_text"); return null; }
       if (d.error === "max_sessions") { fatal("max_sessions_title", "max_sessions_text"); return null; }
       if (d.error === "no_plan_available") { fatal("no_plan_title", "no_plan_text"); return null; }
       if (!d.plan_id || !d.session_id) { fatal("error_title", "error_text"); return null; }
@@ -551,6 +589,10 @@
       S.plan = plan; S.plan_id = d.plan_id; S.round = d.round || plan.round; S.session_id = d.session_id;
       S.study = d.study || studyOfPlanId(d.plan_id);
       S.session_number = d.session_number || S.session_number; S.nTarget = plan.trials.length;
+      if (S.complete) {
+        S.part = d.part || plan.part || null; S.nParts = d.n_parts || plan.n_parts || null;
+        S.parts.complete[S.study] = { done: (S.part || 1) - 1, n: S.nParts };
+      } else { S.part = null; S.nParts = null; }
       document.body.className = "study-" + S.study;
       $("instr-text").innerHTML = t("instr_html"); loadDoc("consent", "consent-text"); loadDoc("debrief", "debrief-text");   // refresh session-size tokens
       S.resumed = !!d.resumed; S.next_index = 0; S.start_ts = null;
@@ -560,21 +602,44 @@
   }
 
   // ------------------------------------------------------- study choice
-  function showStudyChoice() {
+  function studyName(st) { return t(st === "grass" ? "study_grass_name" : "study_mixed_name"); }
+  function updateStudyOpts() {
     var pending = S.parts.pending;
     var maxS = C.MAX_SESSIONS || 2;
-    $("study-pending-note").textContent = pending ? t("study_pending_note", { s: t(pending === "grass" ? "study_grass_name" : "study_mixed_name") }) : "";
+    var comp = S.completeSupported && $("complete-check").checked;
+    $("study-pending-note").textContent = (pending && !comp) ? t("study_pending_note", { s: studyName(pending) }) : "";
     var opts = document.querySelectorAll(".study-opt");
     for (var i = 0; i < opts.length; i++) {
       var st = opts[i].getAttribute("data-study");
-      var hide = pending ? st !== pending : false;
-      var full = st === "both" ? (S.parts.done.mixed >= maxS || S.parts.done.grass >= maxS) : (S.parts.done[st] || 0) >= maxS;
+      var hide = comp ? st === "both" : (pending ? st !== pending : false);     // complete test: one study at a time
+      var full = comp ? false : (st === "both" ? (S.parts.done.mixed >= maxS || S.parts.done.grass >= maxS) : (S.parts.done[st] || 0) >= maxS);
       opts[i].classList.toggle("hidden", hide);
       opts[i].disabled = full;
     }
+  }
+  function showStudyChoice() {
+    $("complete-row").classList.toggle("hidden", !S.completeSupported);
+    var notes = [];
+    STUDIES.forEach(function (st) {
+      var c = (S.parts.complete || {})[st];
+      if (c && c.n && c.done < c.n) { notes.push(t("complete_pending_note", { s: studyName(st), i: c.done, n: c.n })); }
+    });
+    $("complete-pending-note").textContent = notes.join(" ");
+    if (notes.length && S.completeSupported) { $("complete-check").checked = true; }
+    updateStudyOpts();
     show("screen-study");
   }
   function chooseStudy(choice) {
+    S.complete = S.completeSupported && $("complete-check").checked && choice !== "both";
+    if (S.complete) {
+      var opts0 = document.querySelectorAll(".study-opt");
+      for (var j0 = 0; j0 < opts0.length; j0++) { opts0[j0].disabled = true; }
+      return loadCompletePlans(choice).then(function () { chooseStudyGo(choice); })
+        .catch(function () { fatal("error_title", "error_text"); });
+    }
+    chooseStudyGo(choice);
+  }
+  function chooseStudyGo(choice) {
     S.choice = choice;
     if (choice === "both") {
       S.study = Math.random() < 0.5 ? "mixed" : "grass";       // random order of the two parts
@@ -620,6 +685,13 @@
       studyBtns[k].addEventListener("click", function (ev) { chooseStudy(ev.currentTarget.getAttribute("data-study")); });
     }
     $("btn-second-part").addEventListener("click", startSecondPart);
+    $("complete-check").addEventListener("change", updateStudyOpts);
+    $("btn-complete-next").addEventListener("click", startNextCompletePart);
+    $("btn-complete-later").addEventListener("click", function () {
+      $("complete-btns").classList.add("hidden");
+      $("end-later-note").textContent = t("complete_later_note", { s: studyName(S.study) });
+      saveLocal();
+    });
     $("btn-finish-both").addEventListener("click", function () {
       $("second-part-box").classList.add("hidden");
       $("end-later-note").textContent = t("second_part_later_note", { s: t(S.parts.pending === "grass" ? "study_grass_name" : "study_mixed_name") });
@@ -664,6 +736,7 @@
 
   function init() {
     var saved = loadLocal();
+    loadParts();              // before applyLang(): it saves the state, which must not overwrite the stored progress
     bind();
     applyLang(S.lang || C.DEFAULT_LANG || "cs");
     checkScreen();
@@ -671,6 +744,11 @@
     sha256hex(navigator.userAgent || "").then(function (h) { S.ua_hash = h ? "sha256:" + h.slice(0, 32) : null; });
     show("screen-loading");
     $("screen-loading").querySelector("p").textContent = t("loading_plans");
+    // the complete test is offered only when the backend supports it (older backends ignore complete=1)
+    apiGet({ action: "health" }).then(function (d) {
+      S.completeSupported = !!(d && d.features && d.features.indexOf("complete") >= 0 && (C.PLANS_COMPLETE_URL || C.PLANS_GRASS_COMPLETE_URL));
+      if (!$("screen-study").classList.contains("hidden")) { showStudyChoice(); }
+    }).catch(function () { /* no complete test */ });
     function getJson(url, opt, fallback) {
       if (!url) { return Promise.resolve(fallback); }
       return fetch(url, opt).then(function (r) { if (!r.ok) { throw new Error(url); } return r.json(); })
@@ -687,7 +765,14 @@
       [res[1], res[3]].forEach(function (m) { Object.keys(m || {}).forEach(function (k) { S.clips[k] = m[k]; }); });
       if (!S.plansAll.grass) { var g = $("study-opt-grass"); if (g) { g.classList.add("hidden"); } var b = $("study-opt-both"); if (b) { b.classList.add("hidden"); } }
       loadParts();
-      if (saved && saved.session_id && saved.phase === "main" && saved.mode === C.MODE) {
+      var resumable = saved && saved.session_id && saved.phase === "main" && saved.mode === C.MODE;
+      // an interrupted complete-test part needs its plan file before it can be resumed
+      var pre = (resumable && saved.complete) ? loadCompletePlans(saved.study || studyOfPlanId(saved.plan_id)).catch(function () {}) : Promise.resolve();
+      return pre.then(function () { afterPlans(saved, resumable); });
+    }).catch(function () { fatal("error_title", "error_text"); });
+  }
+  function afterPlans(saved, resumable) {
+      if (resumable) {
         // resume an interrupted session from the first unanswered trial (plan is static, no server call needed)
         var plan = planById(saved.plan_id);
         if (plan && saved.next_index < plan.trials.length) {
@@ -696,6 +781,7 @@
           document.body.className = "study-" + S.study;
           S.next_index = saved.next_index; S.session_number = saved.session_number || 1; S.start_ts = saved.start_ts;
           S.demographics = saved.demographics; S.nTarget = plan.trials.length; S.resumed = true;
+          S.complete = !!saved.complete; S.part = saved.part || plan.part || null; S.nParts = saved.nParts || plan.n_parts || null;
           S.observer_id = S.prevObserver;
           // shared computers: ask instead of resuming automatically, the next person must not continue someone else's session
           show("screen-message");
@@ -713,7 +799,6 @@
         if (S.continueSame) { document.querySelector('input[name="prev-obs"][value="same"]').checked = true; }
       }
       show("screen-consent");
-    }).catch(function () { fatal("error_title", "error_text"); });
   }
 
   document.addEventListener("DOMContentLoaded", init);

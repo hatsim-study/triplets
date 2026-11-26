@@ -1,0 +1,34 @@
+{
+ "version": "v3",
+ "seed": 20261013,
+ "clip_set": "grass_clips_v3.csv",
+ "n_clips": 52,
+ "n_clusters": 22,
+ "n_triplets": 600,
+ "n_attention": 30,
+ "n_panel2": 120,
+ "n_plans": 154,
+ "rounds": 7,
+ "trials_per_plan": [
+  24,
+  28,
+  40
+ ],
+ "composition": {
+  "same": 200,
+  "mixed": 200,
+  "other": 200
+ },
+ "anchor_use": {
+  "min": 11,
+  "max": 12
+ },
+ "candidate_use": {
+  "min": 17,
+  "max": 37
+ },
+ "complete_rounds": 5,
+ "complete_parts_per_round": 18,
+ "n_complete_plans": 90,
+ "plans_sha256": "afcb65ca9e230ecff693b2396b719e1af8993bd437a49dbac6ddfa03121b210b"
+}

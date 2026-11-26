@@ -27,6 +27,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 SHEETS = ("plans", "plan_usage", "sessions", "trials", "practice")
+RETIRED_ROUND_RE = re.compile(r"^G[RP]\d")          # grass plans v1/v2, replaced by G3R/G3P (mirrors Code.gs)
+COMPLETE_ROUND_RE = re.compile(r"^(G3C|MC)\d")      # complete-test rounds (opt-in)
+
+
+def is_complete_round(r):
+    return bool(COMPLETE_ROUND_RE.match(str(r or "")))
 
 
 def study_of_plan(pid):
@@ -70,7 +76,8 @@ class Store:
     def plan_state(self):
         plans = {r["plan_id"]: {"round": str(r["round"]), "panel": int(r["panel"]), "mode": str(r.get("mode", "main")),
                                 "study": norm_study(r.get("study"), r["plan_id"]),
-                                "n_trials": int(r["n_trials"]), "completed": 0, "active": 0} for r in self.rows["plans"]}
+                                "n_trials": int(r["n_trials"]), "completed": 0, "active": 0} for r in self.rows["plans"]
+                 if not RETIRED_ROUND_RE.match(str(r["round"]))}
         by_session = {}
         for u in self.rows["plan_usage"]:
             by_session[u["session_id"]] = u
@@ -84,7 +91,7 @@ class Store:
             p = plans.get(u["plan_id"])
             study = norm_study(u.get("study"), u["plan_id"])
             mode = str(u.get("mode") or "main")
-            counts_for_plan = not (study == "grass" and mode == "pilot")   # pilot grass sessions are excluded by the analysis
+            counts_for_plan = not (study == "grass" and mode == "pilot") or bool(p and p["mode"] == "complete")
             if p and counts_for_plan:
                 if st == "completed":
                     p["completed"] += 1
@@ -94,13 +101,16 @@ class Store:
                                                             "status": st, "session_id": sid, "study": study, "mode": mode})
         return plans, by_obs
 
-    def next_plan(self, observer_id, mode, study=None, session_number=None):
+    def next_plan(self, observer_id, mode, study=None, session_number=None, complete=False):
         if not observer_id:
             return {"error": "missing_observer_id"}
         mode = "pilot" if mode == "pilot" else "main"
         study = "grass" if study == "grass" else "mixed"
         plans, by_obs = self.plan_state()
-        hist = [u for u in by_obs.get(observer_id, []) if u["study"] == study]     # per study, incl. expired/abandoned
+        all_ = [u for u in by_obs.get(observer_id, []) if u["study"] == study]
+        if complete:
+            return self.next_complete_plan(plans, by_obs, observer_id, study, all_)
+        hist = [u for u in all_ if not is_complete_round(u["round"])]     # per study, incl. expired/abandoned
         prev = [u for u in hist if u["status"] in ("completed", "reserved")]
         max_sessions = 1 if (study == "mixed" and mode == "pilot") else 2
         for u in prev:
@@ -109,7 +119,8 @@ class Store:
                         "resumed": True, "session_number": len(prev)}
         if len(prev) >= max_sessions:
             return {"error": "max_sessions", "max_sessions": max_sessions, "sessions": len(prev), "study": study}
-        rnd = hist[0]["round"] if hist else None       # abandoned sessions pin the round too
+        pinned = [u for u in hist if u["plan_id"] in plans]   # retired rounds do not pin
+        rnd = pinned[0]["round"] if pinned else None       # abandoned sessions pin the round too
         used = {u["plan_id"] for u in hist}
         plan_mode = "main" if study == "grass" else mode
         reuse = (study == "mixed" and mode == "pilot")
@@ -125,12 +136,58 @@ class Store:
                                    "mode": mode, "status": "reserved", "study": study})
         return {"plan_id": pid, "round": r, "study": study, "session_id": sid, "resumed": False, "session_number": len(prev) + 1}
 
+    @staticmethod
+    def complete_owners(by_obs, study):
+        owner = {}
+        for o, rows in by_obs.items():
+            for u in rows:
+                if u["study"] == study and is_complete_round(u["round"]) and u["status"] in ("completed", "reserved"):
+                    owner.setdefault(u["round"], o)
+        return owner
+
+    def next_complete_plan(self, plans, by_obs, observer_id, study, all_):
+        owner = self.complete_owners(by_obs, study)
+        mine = [u for u in all_ if is_complete_round(u["round"]) and owner.get(u["round"]) == observer_id]
+        parts_of = lambda rnd: sorted(pid for pid, p in plans.items() if p["study"] == study and p["mode"] == "complete" and p["round"] == rnd)
+        for u in mine:
+            if u["status"] == "reserved":
+                ps = parts_of(u["round"])
+                return {"plan_id": u["plan_id"], "round": u["round"], "study": study, "session_id": u["session_id"], "resumed": True,
+                        "complete": True, "part": ps.index(u["plan_id"]) + 1, "n_parts": len(ps),
+                        "session_number": sum(1 for x in mine if x["status"] == "completed") + 1}
+        rnd = mine[0]["round"] if mine else None
+        if rnd is None:
+            free = sorted({p["round"] for p in plans.values() if p["study"] == study and p["mode"] == "complete" and p["round"] not in owner},
+                          key=lambda r: (len(r), r))
+            if not free:
+                return {"error": "no_plan_available", "study": study, "complete": True}
+            rnd = free[0]
+        done = {u["plan_id"] for u in mine if u["status"] == "completed"}
+        parts = parts_of(rnd)
+        nxt = [pid for pid in parts if pid not in done]
+        if not nxt:
+            return {"error": "complete_done", "round": rnd, "study": study, "complete": True, "n_parts": len(parts)}
+        sid = "s_" + uuid.uuid4().hex
+        self.append("plan_usage", {"plan_id": nxt[0], "round": rnd, "session_id": sid, "observer_id": observer_id,
+                                   "mode": "complete", "status": "reserved", "study": study})
+        return {"plan_id": nxt[0], "round": rnd, "study": study, "session_id": sid, "resumed": False, "complete": True,
+                "part": parts.index(nxt[0]) + 1, "n_parts": len(parts), "session_number": len(done) + 1}
+
     def status(self):
         plans, by_obs = self.plan_state()
         by_round = {}
         by_study = {"mixed": {"plans": 0, "completed": 0, "active": 0}, "grass": {"plans": 0, "completed": 0, "active": 0}}
         total = done = active = 0
+        complete = {}
+        for s_ in ("mixed", "grass"):
+            for r_, o_ in self.complete_owners(by_obs, s_).items():
+                complete[r_] = {"study": s_, "owner": o_, "parts_completed": 0}
         for pid, p in plans.items():
+            if p["mode"] == "complete":
+                c = complete.setdefault(p["round"], {"study": p["study"], "owner": None, "parts_completed": 0})
+                c["parts"] = c.get("parts", 0) + 1
+                c["parts_completed"] += min(1, p["completed"])
+                continue
             r = by_round.setdefault(p["round"], {"plans": 0, "completed": 0, "active": 0, "panel": p["panel"], "mode": p["mode"], "study": p["study"]})
             r["plans"] += 1
             r["completed"] += min(1, p["completed"])
@@ -143,7 +200,7 @@ class Store:
             done += min(1, p["completed"])
             active += p["active"]
         return {"generated_utc": utcnow(), "plans_total": total, "plans_completed": done, "plans_reserved": active,
-                "studies": by_study, "rounds": by_round, "n_trial_rows": len(self.rows["trials"]), "n_plan_usage_rows": len(self.rows["plan_usage"]),
+                "studies": by_study, "rounds": by_round, "complete_rounds": complete, "n_trial_rows": len(self.rows["trials"]), "n_plan_usage_rows": len(self.rows["plan_usage"]),
                 "observers": len(by_obs), "reservation_min": self.reservation_min}
 
     def post(self, body):
@@ -216,9 +273,10 @@ class Handler(BaseHTTPRequestHandler):
             action = q.get("action", "health")
             with self.store.lock:
                 if action == "health":
-                    return self._json({"ok": True, "ts": utcnow()})
+                    return self._json({"ok": True, "ts": utcnow(), "features": ["complete"]})
                 if action == "next_plan":
-                    return self._json(self.store.next_plan(q.get("observer_id"), q.get("mode"), q.get("study"), q.get("session_number")))
+                    return self._json(self.store.next_plan(q.get("observer_id"), q.get("mode"), q.get("study"), q.get("session_number"),
+                                                           q.get("complete") in ("1", "true")))
                 if action == "status":
                     return self._json(self.store.status())
                 if action == "export":
@@ -291,7 +349,7 @@ def main():
             data = json.load(fh)
         if isinstance(data, dict) and "plans" in data:      # a plans*.json file -> index entries
             data = [{"plan_id": p["plan_id"], "round": p["round"], "panel": p["panel"], "n_trials": p["n_trials"],
-                     "mode": "pilot" if p["round"] == "PILOT" else "main", "study": p.get("study") or study_of_plan(p["plan_id"])}
+                     "mode": p.get("mode") or ("pilot" if p["round"] == "PILOT" else "main"), "study": p.get("study") or study_of_plan(p["plan_id"])}
                     for p in data["plans"]]
         res = Handler.store.post({"type": "register_plans", "token": a.admin_token, "plans": data})
         sys.stderr.write("register_plans %s: %s\n" % (reg, res))

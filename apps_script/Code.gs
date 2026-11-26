@@ -8,8 +8,10 @@
  *   trials      one row per trial (idempotent on session_id + trial_index)
  *   practice    practice trials
  *
- * GET  ?action=next_plan&observer_id=..&mode=pilot|main&study=mixed|grass&session_number=1|2
+ * GET  ?action=next_plan&observer_id=..&mode=pilot|main&study=mixed|grass&session_number=1|2[&complete=1]
  *                                                                         -> {plan_id, round, study, session_id}
+ *      complete=1: opt-in complete test -> next part of the observer's complete-test round (G3C*/MC*),
+ *      additionally {complete: true, part, n_parts}; errors complete_done / no_plan_available
  *      Two studies share the backend: "mixed" (plans.json, plan ids R.., P.., PILOT_..) and "grass"
  *      (plans_grass.json, plan ids G..). Counters, the same-round rule and the session limit are
  *      kept per study. Rows written before the grass study have no `study` column -> treated as "mixed".
@@ -28,6 +30,14 @@ var RESERVATION_MIN = 90;          // a reserved plan is released after this man
 var MAX_SESSIONS = 2;              // per observer AND per study (2 mixed + 2 grass)
 var PILOT_MAX_SESSIONS = 1;        // PILOT plans overlap in triplets -> one session per pilot observer;
                                    // PILOT plans are reused (least-used first) until the pilot is stopped
+// Grass plans v1/v2 (rounds GR*, GP*; clip set v2) are replaced by plans v3 (G3R*, G3P*; clip set v3, 27 Nov 2026):
+// retired rounds are no longer handed out and no longer pin an observer's round.
+var RETIRED_ROUND_RE = /^G[RP]\d/;
+// Complete test (opt-in): rounds G3C* (grass) and MC* (mixed) contain every triplet of the study once, split into parts.
+// One round belongs to one volunteer (the first who completes a part of it or holds a live reservation); parts are
+// handed out in order, without the session limit. Registered with mode "complete", so never offered to other observers.
+var COMPLETE_ROUND_RE = /^(G3C|MC)\d/;
+function isCompleteRound_(round) { return COMPLETE_ROUND_RE.test(String(round || '')); }
 
 var HEADERS = {
   // NOTE: new columns are only ever APPENDED (sheet_() adds missing header cells to existing sheets)
@@ -120,6 +130,7 @@ function planState_() {
   // -> {plans: {plan_id: {round, panel, mode, n_trials, completed, active}}, byObserver: {observer_id: [usage rows]}}
   var plans = {};
   rows_('plans').forEach(function (p) {
+    if (RETIRED_ROUND_RE.test(String(p.round))) { return; }          // retired rounds: not handed out any more
     plans[p.plan_id] = { round: String(p.round), panel: Number(p.panel), mode: String(p.mode || 'main'),
                          study: normStudy_(p.study, p.plan_id), n_trials: Number(p.n_trials), completed: 0, active: 0 };
   });
@@ -137,7 +148,7 @@ function planState_() {
     var study = normStudy_(u.study, u.plan_id);
     var mode = String(u.mode || 'main');
     // grass sessions run in pilot mode are excluded by the analysis -> they do not count as plan completions
-    var countsForPlan = !(study === 'grass' && mode === 'pilot');
+    var countsForPlan = !(study === 'grass' && mode === 'pilot') || (p && p.mode === 'complete');
     if (p && countsForPlan) {
       if (st === 'completed') { p.completed += 1; }
       else if (st === 'reserved') { p.active += 1; }
@@ -150,13 +161,15 @@ function planState_() {
   return { plans: plans, byObserver: byObserver };
 }
 
-function nextPlan_(observerId, mode, study, sessionNumber) {
+function nextPlan_(observerId, mode, study, sessionNumber, complete) {
   if (!observerId) { return { error: 'missing_observer_id' }; }
   mode = mode === 'pilot' ? 'pilot' : 'main';
   study = study === 'grass' ? 'grass' : 'mixed';
   var st = planState_();
-  // sessions of this observer IN THIS STUDY (any mode): limit and same-round rule are per study
-  var hist = (st.byObserver[observerId] || []).filter(function (u) { return u.study === study; });
+  var all = (st.byObserver[observerId] || []).filter(function (u) { return u.study === study; });
+  if (complete) { return nextCompletePlan_(st, observerId, mode, study, all); }
+  // sessions of this observer IN THIS STUDY (any mode, complete-test parts excluded): limit and same-round rule are per study
+  var hist = all.filter(function (u) { return !isCompleteRound_(u.round); });
   var prev = hist.filter(function (u) { return u.status === 'completed' || u.status === 'reserved'; });
   var maxSessions = (study === 'mixed' && mode === 'pilot') ? PILOT_MAX_SESSIONS : MAX_SESSIONS;
   // an unfinished reservation of this observer in this study -> resume it
@@ -167,7 +180,9 @@ function nextPlan_(observerId, mode, study, sessionNumber) {
     }
   }
   if (prev.length >= maxSessions) { return { error: 'max_sessions', max_sessions: maxSessions, sessions: prev.length, study: study }; }
-  var round = hist.length ? hist[0].round : null;      // same round as the first plan ever given (within the study), incl. abandoned
+  // same round as the first plan ever given (within the study, incl. abandoned); rounds that are retired do not pin
+  var pinned = hist.filter(function (u) { return !!st.plans[u.plan_id]; });
+  var round = pinned.length ? pinned[0].round : null;
   var usedPlans = {};
   hist.forEach(function (u) { usedPlans[u.plan_id] = true; });
   // plan pool: mixed -> plans of the requested mode (PILOT_.. in pilot, R../P.. in main);
@@ -193,13 +208,73 @@ function nextPlan_(observerId, mode, study, sessionNumber) {
   return { plan_id: pick.plan_id, round: pick.round, study: study, session_id: sessionId, resumed: false, session_number: prev.length + 1 };
 }
 
+function completeOwners_(st, study) {
+  // round -> observer: the observer who completed a part of it or holds a live reservation in it
+  var owner = {};
+  Object.keys(st.byObserver).forEach(function (o) {
+    st.byObserver[o].forEach(function (u) {
+      if (u.study !== study || !isCompleteRound_(u.round)) { return; }
+      if ((u.status === 'completed' || u.status === 'reserved') && !owner[u.round]) { owner[u.round] = o; }
+    });
+  });
+  return owner;
+}
+
+function nextCompletePlan_(st, observerId, mode, study, all) {
+  var owner = completeOwners_(st, study);
+  var mine = all.filter(function (u) { return isCompleteRound_(u.round) && owner[u.round] === observerId; });
+  var partsOf = function (round) {
+    return Object.keys(st.plans).filter(function (pid) {
+      var p = st.plans[pid]; return p.study === study && p.mode === 'complete' && p.round === round;
+    }).sort();
+  };
+  for (var i = 0; i < mine.length; i++) {                     // an unfinished part -> resume it
+    if (mine[i].status === 'reserved') {
+      var ps = partsOf(mine[i].round);
+      return { plan_id: mine[i].plan_id, round: mine[i].round, study: study, session_id: mine[i].session_id, resumed: true,
+               complete: true, part: ps.indexOf(mine[i].plan_id) + 1, n_parts: ps.length,
+               session_number: mine.filter(function (u) { return u.status === 'completed'; }).length + 1 };
+    }
+  }
+  var round = mine.length ? mine[0].round : null;
+  if (round === null) {                                       // first part: a round nobody owns
+    var rounds = {};
+    Object.keys(st.plans).forEach(function (pid) {
+      var p = st.plans[pid];
+      if (p.study === study && p.mode === 'complete' && !owner[p.round]) { rounds[p.round] = true; }
+    });
+    var free = Object.keys(rounds).sort(function (a, b) { return a.length - b.length || (a < b ? -1 : a > b ? 1 : 0); });
+    if (!free.length) { return { error: 'no_plan_available', study: study, complete: true }; }
+    round = free[0];
+  }
+  var done = {};
+  mine.forEach(function (u) { if (u.status === 'completed') { done[u.plan_id] = true; } });
+  var parts = partsOf(round);
+  var next = parts.filter(function (pid) { return !done[pid]; })[0];
+  if (!next) { return { error: 'complete_done', round: round, study: study, complete: true, n_parts: parts.length }; }
+  var sessionId = 's_' + Utilities.getUuid().replace(/-/g, '');
+  appendRow_('plan_usage', { plan_id: next, round: round, session_id: sessionId, observer_id: observerId,
+                             mode: 'complete', status: 'reserved', study: study });
+  return { plan_id: next, round: round, study: study, session_id: sessionId, resumed: false, complete: true,
+           part: parts.indexOf(next) + 1, n_parts: parts.length, session_number: Object.keys(done).length + 1 };
+}
+
 function status_() {
   var st = planState_();
   var byRound = {};
   var byStudy = { mixed: { plans: 0, completed: 0, active: 0 }, grass: { plans: 0, completed: 0, active: 0 } };
-  var total = 0, done = 0, active = 0;
+  var total = 0, done = 0, active = 0, complete = {};
+  ['mixed', 'grass'].forEach(function (s) {
+    var owner = completeOwners_(st, s);
+    Object.keys(owner).forEach(function (r) { complete[r] = { study: s, owner: owner[r], parts_completed: 0 }; });
+  });
   Object.keys(st.plans).forEach(function (pid) {
     var p = st.plans[pid];
+    if (p.mode === 'complete') {                                     // complete-test rounds are reported separately
+      var c = complete[p.round] = complete[p.round] || { study: p.study, owner: null, parts_completed: 0 };
+      c.parts = (c.parts || 0) + 1; c.parts_completed += Math.min(1, p.completed);
+      return;
+    }
     var r = byRound[p.round] = byRound[p.round] || { plans: 0, completed: 0, active: 0, panel: p.panel, mode: p.mode, study: p.study };
     r.plans += 1; r.completed += Math.min(1, p.completed); r.active += p.active;
     var s = byStudy[p.study] = byStudy[p.study] || { plans: 0, completed: 0, active: 0 };
@@ -210,7 +285,7 @@ function status_() {
   var nSessions = Math.max(0, sheet_('plan_usage').getLastRow() - 1);
   var observers = Object.keys(st.byObserver).length;
   return { generated_utc: new Date().toISOString(), plans_total: total, plans_completed: done, plans_reserved: active,
-           studies: byStudy, rounds: byRound, n_trial_rows: nTrials, n_plan_usage_rows: nSessions, observers: observers,
+           studies: byStudy, rounds: byRound, complete_rounds: complete, n_trial_rows: nTrials, n_plan_usage_rows: nSessions, observers: observers,
            reservation_min: RESERVATION_MIN };
 }
 
@@ -219,9 +294,10 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   var action = p.action || 'health';
   try {
-    if (action === 'health') { return json_({ ok: true, ts: new Date().toISOString() }); }
+    if (action === 'health') { return json_({ ok: true, ts: new Date().toISOString(), features: ['complete'] }); }
     if (action === 'next_plan') {
-      return json_(withLock_(function () { return nextPlan_(p.observer_id, p.mode, p.study, p.session_number); }));
+      var complete = p.complete === '1' || p.complete === 'true';
+      return json_(withLock_(function () { return nextPlan_(p.observer_id, p.mode, p.study, p.session_number, complete); }));
     }
     if (action === 'status') { return json_(status_()); }
     if (action === 'export') {

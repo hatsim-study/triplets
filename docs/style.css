@@ -87,6 +87,9 @@ button.resp small { color: var(--muted); font-size: 11px; }
 .study-opt:hover:not(:disabled) { border-color: var(--accent); }
 .study-opt .study-name { font-weight: 600; font-size: 17px; }
 .study-opt .study-desc { color: var(--muted); font-size: 14px; }
+.complete-row { border: 1px dashed var(--accent); border-radius: 8px; padding: 10px 14px; margin: 10px 0 14px; }
+.complete-row p { margin: 0.4em 0 0; }
+#complete-pending-note:empty, #study-pending-note:empty { display: none; }
 .second-part { background: var(--box); border: 1px solid var(--accent); border-radius: 8px; padding: 12px 18px; margin: 12px 0; }
 .doc ul.check-list { list-style: none; padding-left: 0; }
 .doc ul.check-list li { margin: 8px 0; }

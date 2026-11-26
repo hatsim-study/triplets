@@ -27,7 +27,7 @@ def main():
             plans = json.load(fh)
         if isinstance(plans, dict) and "plans" in plans:      # a plans*.json file (e.g. plans_grass.json) -> index entries
             plans = [{"plan_id": p["plan_id"], "round": p["round"], "panel": p["panel"], "n_trials": p["n_trials"],
-                      "mode": "pilot" if p["round"] == "PILOT" else "main",
+                      "mode": p.get("mode") or ("pilot" if p["round"] == "PILOT" else "main"),
                       "study": p.get("study") or ("grass" if p["plan_id"].startswith("G") else "mixed")} for p in plans["plans"]]
     for p in plans:                                             # study column (rows without it = mixed)
         p.setdefault("study", "grass" if str(p["plan_id"]).startswith("G") else "mixed")
